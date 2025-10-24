@@ -7,6 +7,10 @@ import json
 import os
 from .user import User
 from .exceptions import UserNotFoundError, UserAlreadyExistsError, InvalidUserDataError
+from .logger import get_logger
+
+# 获取日志器
+logger = get_logger("user_management")
 
 
 class UserManager:
@@ -16,21 +20,29 @@ class UserManager:
         self.data_file = data_file
         self.users: Dict[str, User] = {}
         self.next_user_id = 1
+        logger.info(f"初始化用户管理器，数据文件: {data_file}")
         self.load_users()
     
     def load_users(self):
         """从文件加载用户数据"""
         if os.path.exists(self.data_file):
             try:
+                logger.debug(f"开始加载用户数据文件: {self.data_file}")
                 with open(self.data_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
+                    user_count = 0
                     for user_data in data.get('users', []):
                         user = self._dict_to_user(user_data)
                         self.users[user.username] = user
                         if user.user_id and user.user_id >= self.next_user_id:
                             self.next_user_id = user.user_id + 1
+                        user_count += 1
+                logger.info(f"成功加载 {user_count} 个用户数据")
             except (json.JSONDecodeError, KeyError, ValueError) as e:
+                logger.error(f"加载用户数据失败: {e}")
                 print(f"加载用户数据失败: {e}")
+        else:
+            logger.info("用户数据文件不存在，将创建新的用户数据")
     
     def save_users(self):
         """保存用户数据到文件"""
@@ -40,9 +52,12 @@ class UserManager:
             "last_updated": datetime.now().isoformat()
         }
         try:
+            logger.debug(f"开始保存用户数据到文件: {self.data_file}")
             with open(self.data_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
+            logger.info(f"成功保存 {len(self.users)} 个用户数据")
         except Exception as e:
+            logger.error(f"保存用户数据失败: {e}")
             print(f"保存用户数据失败: {e}")
     
     def _dict_to_user(self, user_data: dict) -> User:
@@ -63,15 +78,19 @@ class UserManager:
     
     def add_user(self, user: User) -> User:
         """添加用户"""
+        logger.debug(f"尝试添加用户: {user.username}")
         if not self._validate_user_data(user):
+            logger.error(f"用户数据无效: {user.username}")
             raise InvalidUserDataError("用户数据无效")
         
         if user.username in self.users:
+            logger.warning(f"用户名已存在: {user.username}")
             raise UserAlreadyExistsError(f"用户名 '{user.username}' 已存在")
         
         user.user_id = self.next_user_id
         self.next_user_id += 1
         self.users[user.username] = user
+        logger.info(f"成功添加用户: {user.username} (ID: {user.user_id})")
         self.save_users()
         return user
     

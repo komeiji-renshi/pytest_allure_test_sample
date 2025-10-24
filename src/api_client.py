@@ -5,6 +5,10 @@ import requests
 import json
 from typing import Dict, Any, Optional
 from .exceptions import AuthenticationError
+from .logger import get_logger
+
+# 获取日志器
+logger = get_logger("api_client")
 
 
 class APIClient:
@@ -15,6 +19,7 @@ class APIClient:
         self.timeout = timeout
         self.session = requests.Session()
         self.auth_token: Optional[str] = None
+        logger.info(f"初始化API客户端，基础URL: {self.base_url}, 超时时间: {timeout}秒")
     
     def _get_headers(self, additional_headers: Dict[str, str] = None) -> Dict[str, str]:
         """获取请求头"""
@@ -37,6 +42,12 @@ class APIClient:
         url = f"{self.base_url}{endpoint}"
         headers = self._get_headers()
         
+        logger.debug(f"发送HTTP请求: {method} {url}")
+        if data:
+            logger.debug(f"请求数据: {data}")
+        if params:
+            logger.debug(f"请求参数: {params}")
+        
         try:
             response = self.session.request(
                 method=method,
@@ -46,8 +57,10 @@ class APIClient:
                 params=params,
                 timeout=self.timeout
             )
+            logger.debug(f"响应状态码: {response.status_code}")
             return response
         except requests.exceptions.RequestException as e:
+            logger.error(f"API请求失败: {e}")
             raise ConnectionError(f"API请求失败: {e}")
     
     def login(self, username: str, password: str) -> Dict[str, Any]:

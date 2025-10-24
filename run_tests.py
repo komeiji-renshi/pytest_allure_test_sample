@@ -7,21 +7,34 @@ import sys
 import subprocess
 import argparse
 from pathlib import Path
+from datetime import datetime
+
+# 添加src目录到Python路径
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+
+from src.logger import get_session_logger
 
 
-def run_command(command, description):
+def run_command(command, description, session_logger=None):
     """运行命令并打印结果"""
     print(f"\n{'='*50}")
     print(f"执行: {description}")
     print(f"命令: {command}")
     print(f"{'='*50}")
     
+    # 记录到日志
+    if session_logger:
+        session_logger.info(f"执行: {description}")
+        session_logger.info(f"命令: {command}")
+    
     try:
         result = subprocess.run(command, shell=True, check=True, capture_output=True, text=True)
         print("✅ 执行成功")
         if result.stdout:
-            print("输出:")
+            print("响应:")
             print(result.stdout)
+            if session_logger:
+                session_logger.info(f"执行成功 - 输出: {result.stdout}")
         return True
     except subprocess.CalledProcessError as e:
         print("❌ 执行失败")
@@ -32,6 +45,14 @@ def run_command(command, description):
         if e.stderr:
             print("错误输出:")
             print(e.stderr)
+        
+        if session_logger:
+            session_logger.error(f"执行失败 - 错误代码: {e.returncode}")
+            if e.stdout:
+                session_logger.error(f"标准输出: {e.stdout}")
+            if e.stderr:
+                session_logger.error(f"错误输出: {e.stderr}")
+        
         return False
 
 
